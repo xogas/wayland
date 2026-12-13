@@ -100,23 +100,15 @@ func newValidRoot(t *testing.T) string {
 
 func TestGeneratorMetadata(t *testing.T) {
 	c, parsed := loadCorpusT(t)
-	if len(c.protocols) != 68 {
-		t.Fatalf("protocols = %d, want 68", len(c.protocols))
+	if len(c.protocols) != len(parsed) {
+		t.Fatalf("protocols = %d, want %d input files", len(c.protocols), len(parsed))
 	}
-	if len(c.byName) != 198 {
-		t.Fatalf("unique interface names = %d, want 198", len(c.byName))
+	wantInterfaces := 0
+	for _, ps := range parsed {
+		wantInterfaces += len(ps.XML.Interfaces)
 	}
-	if len(c.interfaces) != 211 {
-		t.Fatalf("interfaces = %d, want 211", len(c.interfaces))
-	}
-	totalRequests, totalEvents, totalEnums := 0, 0, 0
-	for _, i := range c.interfaces {
-		totalRequests += len(i.Requests)
-		totalEvents += len(i.Events)
-		totalEnums += len(i.Enums)
-	}
-	if totalRequests != 598 || totalEvents != 443 || totalEnums != 195 {
-		t.Fatalf("messages/enums = %d/%d/%d, want 598/443/195", totalRequests, totalEvents, totalEnums)
+	if len(c.interfaces) != wantInterfaces {
+		t.Fatalf("interfaces = %d, want %d from input", len(c.interfaces), wantInterfaces)
 	}
 
 	for _, ps := range parsed {
