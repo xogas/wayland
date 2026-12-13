@@ -49,3 +49,21 @@ func lowerFirst(s string) string {
 	}
 	return strings.ToLower(s[:1]) + s[1:]
 }
+
+func assignPackageNames(pk *pkg) {
+	for _, i := range pk.Interfaces {
+		i.GoName = i.ShortGoName
+		i.HandlerName = i.GoName + "Handler"
+	}
+	seen := make(map[string]bool, len(pk.Interfaces))
+	for _, i := range pk.Interfaces {
+		if seen[i.GoName] {
+			for _, i := range pk.Interfaces {
+				i.GoName = camel(i.Name)
+				i.HandlerName = i.GoName + "Handler"
+			}
+			return
+		}
+		seen[i.GoName] = true
+	}
+}
