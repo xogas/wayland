@@ -104,9 +104,7 @@ func (c *conn) write(data []byte, fds []int) error {
 
 func (c *conn) ensure(n int) error {
 	for {
-		c.mu.Lock()
-		have := len(c.rbuf)
-		c.mu.Unlock()
+		have := c.rbuf.len()
 		if have >= n {
 			return nil
 		}
@@ -160,7 +158,7 @@ func (c *conn) readMore() error {
 		closeFDs(fds)
 		return fmt.Errorf("read: %w", ErrClosed)
 	}
-	c.rbuf = append(c.rbuf, buf[:n]...)
+	c.rbuf.append(buf[:n])
 	c.fds.push(fds)
 	c.mu.Unlock()
 	return nil
@@ -170,22 +168,20 @@ func (c *conn) readFrame() (uint32, uint16, []byte, error) {
 	if err := c.ensure(8); err != nil {
 		return 0, 0, nil, err
 	}
-	c.mu.Lock()
-	objectID := binary.LittleEndian.Uint32(c.rbuf[0:4])
-	word := binary.LittleEndian.Uint32(c.rbuf[4:8])
-	c.mu.Unlock()
-	size := int(word >> 16)
-	opcode := uint16(word)
+	objectID, size, opcode, ok := c.rbuf.header()
+	if !ok {
+		return 0, 0, nil, fmt.Errorf("read header: %w", ErrMalformedMessage)
+	}
 	if size < 8 || size > messageMax || size%4 != 0 {
 		return 0, 0, nil, fmt.Errorf("frame size %d: %w", size, ErrMalformedMessage)
 	}
 	if err := c.ensure(size); err != nil {
 		return 0, 0, nil, err
 	}
-	c.mu.Lock()
-	body := append([]byte(nil), c.rbuf[8:size]...)
-	c.rbuf = c.rbuf[size:]
-	c.mu.Unlock()
+	body, ok := c.rbuf.take(size)
+	if !ok {
+		return 0, 0, nil, fmt.Errorf("read frame %d: %w", size, ErrMalformedMessage)
+	}
 	return objectID, opcode, body, nil
 }
 
@@ -197,9 +193,7 @@ func (c *conn) unreadFrame(objectID uint32, opcode uint16, body []byte) {
 	binary.LittleEndian.PutUint32(frame[0:4], objectID)
 	binary.LittleEndian.PutUint32(frame[4:8], uint32(size)<<16|uint32(opcode))
 	frame = append(frame, body...)
-	c.mu.Lock()
-	c.rbuf = append(frame, c.rbuf...)
-	c.mu.Unlock()
+	c.rbuf.unread(frame)
 }
 
 // Close closes the connection. It closes the socket first, then waits for an

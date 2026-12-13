@@ -14,13 +14,13 @@ const (
 
 // conn owns one Wayland connection. Lock order, outer to inner:
 //
-//	dispatchMu -> writeMu, conn.mu, objectTable.mu, fdQueue.mu
+//	dispatchMu -> writeMu, conn.mu, objectTable.mu, fdQueue.mu, readBuffer.mu
 //	writeMu -> conn.mu
-//	conn.mu -> objectTable.mu, fdQueue.mu
+//	conn.mu -> objectTable.mu, fdQueue.mu, readBuffer.mu
 //	closeMu -> conn.mu, fdQueue.mu
 //
-// objectTable.mu and fdQueue.mu are leaves; no path takes conn.mu while
-// holding either.
+// objectTable.mu, fdQueue.mu, and readBuffer.mu are leaves; no path takes
+// conn.mu while holding one.
 type conn struct {
 	objectTable
 	uc             *net.UnixConn
@@ -31,7 +31,7 @@ type conn struct {
 	dispatchWG     sync.WaitGroup
 	callbackActive atomic.Bool
 	closed         bool
-	rbuf           []byte
+	rbuf           readBuffer
 	fds            fdQueue
 	// roundtrip is non-nil only while a Roundtrip is active. The goroutine
 	// that holds dispatchMu reads and writes it.
