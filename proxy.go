@@ -118,7 +118,8 @@ func (p *Proxy) markServerOwned() {
 	p.conn.objectTable.mu.Unlock()
 }
 
-// Release frees an unsent client object that has no send in flight.
+// Release frees an unsent client object that has no send in flight. It must not
+// run concurrently with NewObject or SetSink.
 func (p *Proxy) Release() error {
 	if p == nil || p.conn == nil {
 		return fmt.Errorf("release: %w", ErrInvalidArgument)
