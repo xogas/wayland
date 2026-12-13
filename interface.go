@@ -15,7 +15,10 @@ const (
 	ArgObject
 )
 
-// ArgSpec is one request/event argument.
+// ArgSpec is one request or event argument. Type is the wire type; Interface
+// and Enum name the target interface and associated enum, if any. AllowNull
+// permits a null value; Since and DeprecatedSince are interface versions,
+// where zero DeprecatedSince means not deprecated.
 type ArgSpec struct {
 	Name            string
 	Type            ArgType
@@ -26,7 +29,8 @@ type ArgSpec struct {
 	DeprecatedSince uint32
 }
 
-// EnumEntry is one enum value.
+// EnumEntry is one enum value. Since and DeprecatedSince are interface
+// versions; zero DeprecatedSince means not deprecated.
 type EnumEntry struct {
 	Name            string
 	Value           int64
@@ -34,7 +38,8 @@ type EnumEntry struct {
 	DeprecatedSince uint32
 }
 
-// Enum is one interface enum.
+// Enum is one interface enum. Bitfield entries are flags; Since is the
+// interface version that introduced the enum.
 type Enum struct {
 	Name     string
 	Since    uint32
@@ -42,7 +47,9 @@ type Enum struct {
 	Entries  []EnumEntry
 }
 
-// Message is one request or event.
+// Message is one request or event. Destructor marks a request that destroys
+// its object; Args are in wire order; Since and DeprecatedSince are interface
+// versions.
 type Message struct {
 	Name            string
 	Since           uint32
@@ -51,7 +58,9 @@ type Message struct {
 	Args            []ArgSpec
 }
 
-// Interface is generated protocol metadata.
+// Interface is generated protocol metadata. Version is the maximum supported;
+// Frozen interfaces may not be extended; Requests and Events are indexed by
+// opcode.
 type Interface struct {
 	Name     string
 	Version  uint32

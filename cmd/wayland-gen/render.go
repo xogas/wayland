@@ -14,8 +14,7 @@ type renderedFile struct {
 	Data []byte
 }
 
-// renderCorpus renders every output file in memory and gofmt's it. No file is
-// written here; a render error leaves the tree untouched.
+// renderCorpus renders and gofmts every output in memory; it writes no files.
 func renderCorpus(c *corpus) ([]renderedFile, error) {
 	var files []renderedFile
 	rootGen, rootMeta, err := renderRoot(c)

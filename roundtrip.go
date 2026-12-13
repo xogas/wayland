@@ -54,9 +54,8 @@ func (s *roundtripState) unread(c *conn, objectID uint32, opcode uint16, body []
 	c.unreadFrame(objectID, opcode, body)
 }
 
-// Roundtrip sends wl_display.sync and dispatches until the callback is done.
-// Cancellation wakes a blocked read with a read deadline; the deadline is a
-// soft timeout that leaves the connection usable.
+// Roundtrip waits until the compositor has processed all earlier requests.
+// Context cancellation aborts the wait without closing the connection.
 func (d *Display) Roundtrip(ctx context.Context) error {
 	if ctx == nil {
 		return fmt.Errorf("roundtrip: nil context: %w", ErrInvalidArgument)

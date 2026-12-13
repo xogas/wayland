@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// Dispatch reads and dispatches one message.
+// Dispatch blocks until one message is read and processed.
 func (d *Display) Dispatch() error {
 	c := d.p.conn
 	if err := c.beginDispatch(); err != nil {

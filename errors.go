@@ -34,7 +34,8 @@ var (
 	ErrNoHandler = errors.New("wayland: no event handler")
 )
 
-// ProtocolError is a wl_display.error event.
+// ProtocolError is a wl_display.error event. ObjectID is 0 for a global
+// failure; Interface is empty when the object is unknown.
 type ProtocolError struct {
 	ObjectID  uint32
 	Interface string

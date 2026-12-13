@@ -3,11 +3,16 @@ package wayland
 import "fmt"
 
 // EventSink receives decoded events.
+//
+// DispatchEvent runs on the goroutine that called Dispatch or Roundtrip. The
+// args are valid only for the call; fd arguments become the sink's
+// responsibility. A non-nil return closes the connection and is reported as
+// ErrProtocolViolation.
 type EventSink interface {
 	DispatchEvent(opcode uint16, args []Arg) error
 }
 
-// Global is one registry global.
+// Global is one wl_registry.global; Version is the advertised maximum.
 type Global struct {
 	Name      uint32
 	Interface string
@@ -37,16 +42,16 @@ type Proxy struct {
 	tombstone bool
 }
 
-// ID returns the wire object id.
+// ID returns the wire object id; it is never 0 for a live object.
 func (p *Proxy) ID() uint32 { return p.id }
 
-// Version returns the object version.
+// Version returns the negotiated interface version.
 func (p *Proxy) Version() uint32 { return p.version }
 
 // Interface returns the object metadata.
 func (p *Proxy) Interface() *Interface { return p.iface }
 
-// SetSink installs the event sink.
+// SetSink installs the event sink; a second call returns ErrInvalidOperation.
 func (p *Proxy) SetSink(sink EventSink) error {
 	if sink == nil {
 		return fmt.Errorf("set sink: %w", ErrInvalidArgument)
@@ -60,7 +65,7 @@ func (p *Proxy) SetSink(sink EventSink) error {
 	return nil
 }
 
-// Send writes one request.
+// Send encodes and writes one request; it is safe for concurrent use.
 func (p *Proxy) Send(opcode uint16, args ...Arg) error {
 	return p.conn.sendRequest(p, opcode, args)
 }
@@ -84,7 +89,7 @@ func (p *Proxy) markServerOwned() {
 	p.conn.mu.Unlock()
 }
 
-// Release frees an unsent object.
+// Release frees an object that has never been sent.
 func (p *Proxy) Release() error {
 	return p.conn.release(p)
 }

@@ -21,8 +21,8 @@ func main() {
 	}
 }
 
-// generate performs the whole pipeline: discover, parse, build, render in
-// memory, then write. Nothing is written before rendering succeeds.
+// generate renders all outputs in memory before writing, so a parse, build, or
+// render error leaves the tree untouched.
 func generate(opt options) error {
 	files, err := discoverXML(opt.Root)
 	if err != nil {
