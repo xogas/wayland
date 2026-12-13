@@ -205,14 +205,6 @@ func receiverName(i *iface) string {
 	return name
 }
 
-var goKeywords = map[string]bool{
-	"break": true, "case": true, "chan": true, "const": true, "continue": true,
-	"default": true, "defer": true, "else": true, "fallthrough": true, "for": true,
-	"func": true, "go": true, "goto": true, "if": true, "import": true,
-	"interface": true, "map": true, "package": true, "range": true, "return": true,
-	"select": true, "struct": true, "switch": true, "type": true, "var": true,
-}
-
 var initialisms = map[string]string{
 	"api":   "API",
 	"fd":    "FD",
@@ -248,7 +240,7 @@ func goParamName(s string) string {
 	if name[0] >= '0' && name[0] <= '9' {
 		name = "arg" + name
 	}
-	if goKeywords[name] {
+	if token.IsKeyword(name) {
 		name += "_"
 	}
 	return name

@@ -17,7 +17,7 @@ func buildCorpus(parsed []parsedSource) *corpus {
 
 	for _, ps := range parsed {
 		pk := packageFor(ps.Source, pkgsByKey)
-		if !containsPkg(order, pk) {
+		if !slices.Contains(order, pk) {
 			order = append(order, pk)
 		}
 		proto := buildProtocol(ps, pk)
@@ -79,10 +79,6 @@ func buildCorpus(parsed []parsedSource) *corpus {
 		resolvePackage(c, pk)
 	}
 	return c
-}
-
-func containsPkg(pkgs []*pkg, want *pkg) bool {
-	return slices.Contains(pkgs, want)
 }
 
 func packageFor(src sourceFile, seen map[string]*pkg) *pkg {

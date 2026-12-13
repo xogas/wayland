@@ -75,7 +75,7 @@ func TestGeneratorImportAliasCollisions(t *testing.T) {
   </interface>
 </protocol>`)
 	out := t.TempDir()
-	if err := generate(options{Root: root, Out: out}); err != nil {
+	if err := generate(root, out); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
 	data, err := os.ReadFile(filepath.Join(out, "protocols", "staging", "ref", "ref_gen.go"))

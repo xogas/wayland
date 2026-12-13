@@ -7,24 +7,20 @@ import (
 	"os"
 )
 
-type options struct {
-	Root string
-	Out  string
-}
-
 func main() {
 	root := flag.String("root", "wayland-protocols", "input directory containing protocol XML files")
 	out := flag.String("out", ".", "output module root")
 	flag.Parse()
-	if err := generate(options{Root: *root, Out: *out}); err != nil {
-		fail(err)
+	if err := generate(*root, *out); err != nil {
+		fmt.Fprintln(os.Stderr, "wayland-gen:", err)
+		os.Exit(1)
 	}
 }
 
 // generate renders all outputs in memory before writing, so a parse, build, or
 // render error leaves the tree untouched.
-func generate(opt options) error {
-	files, err := discoverXML(opt.Root)
+func generate(root, out string) error {
+	files, err := discoverXML(root)
 	if err != nil {
 		return err
 	}
@@ -37,10 +33,5 @@ func generate(opt options) error {
 	if err != nil {
 		return err
 	}
-	return writeOutputs(opt.Out, outputs)
-}
-
-func fail(err error) {
-	fmt.Fprintln(os.Stderr, "wayland-gen:", err)
-	os.Exit(1)
+	return writeOutputs(out, outputs)
 }
