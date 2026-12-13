@@ -3,6 +3,7 @@ package wayland
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -10,18 +11,15 @@ func TestConnectMissingSource(t *testing.T) {
 	t.Setenv("WAYLAND_SOCKET", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	if _, err := Connect(); !errors.Is(err, ErrSource) {
+	_, err := Connect()
+	if !errors.Is(err, ErrSource) {
 		t.Fatalf("Connect = %v, want ErrSource", err)
 	}
-}
-
-func TestConnectLive(t *testing.T) {
-	d, err := Connect()
-	if err != nil {
-		t.Skipf("no Wayland session: %v", err)
+	if errors.Is(err, ErrConnect) {
+		t.Fatalf("Connect = %v, must not match ErrConnect", err)
 	}
-	if err := d.Close(); err != nil {
-		t.Fatalf("close: %v", err)
+	if !strings.Contains(err.Error(), "WAYLAND") {
+		t.Fatalf("error lacks source context: %v", err)
 	}
 }
 

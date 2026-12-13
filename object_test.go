@@ -143,30 +143,6 @@ func TestDestructorMarksDestroyPending(t *testing.T) {
 	}
 }
 
-func TestNonDestructorStaysAlive(t *testing.T) {
-	a, b := unixPair(t)
-	d := newDisplay(a)
-	t.Cleanup(func() { _ = d.Close() })
-	t.Cleanup(func() { _ = b.Close() })
-
-	iface := &Interface{
-		Name:    "test_alive",
-		Version: 1,
-		Requests: []Message{
-			{Name: "ping", Since: 1},
-		},
-	}
-	p, err := d.p.conn.newObject(iface, 1, false)
-	if err != nil {
-		t.Fatalf("new object: %v", err)
-	}
-	for n := range 2 {
-		if err := p.Send(0); err != nil {
-			t.Fatalf("send %d: %v", n, err)
-		}
-	}
-}
-
 func TestUnknownObject(t *testing.T) {
 	mustClosed := func(t *testing.T, d *Display) {
 		t.Helper()

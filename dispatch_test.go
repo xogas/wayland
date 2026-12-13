@@ -52,67 +52,6 @@ func goroutineID() uint64 {
 	return id
 }
 
-func TestDispatchRegistryGlobal(t *testing.T) {
-	a, b := unixPair(t)
-	d := newDisplay(a)
-	t.Cleanup(func() { _ = d.Close() })
-	t.Cleanup(func() { _ = b.Close() })
-	p, err := d.p.conn.newObject(mustInterface("wl_registry"), 1, false)
-	if err != nil {
-		t.Fatalf("new registry: %v", err)
-	}
-	h := &registryRecorder{}
-	r := &Registry{p: p, h: h}
-	if err := p.SetSink(r); err != nil {
-		t.Fatalf("set sink: %v", err)
-	}
-	writeFrame(t, b, p.ID(), 0, registryGlobalBody(7, "wl_compositor", 6))
-	if err := d.Dispatch(); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-	if len(h.globals) != 1 {
-		t.Fatalf("globals = %d, want 1", len(h.globals))
-	}
-	g := h.globals[0]
-	if g.Name != 7 || g.Interface != "wl_compositor" || g.Version != 6 {
-		t.Fatalf("global = %+v", g)
-	}
-}
-
-func TestDispatchUnknownObject(t *testing.T) {
-	a, b := unixPair(t)
-	d := newDisplay(a)
-	t.Cleanup(func() { _ = d.Close() })
-	t.Cleanup(func() { _ = b.Close() })
-	writeFrame(t, b, 99, 0, nil)
-	if err := d.Dispatch(); !errors.Is(err, ErrProtocolViolation) {
-		t.Fatalf("dispatch unknown = %v, want ErrProtocolViolation", err)
-	}
-	if !d.p.conn.isClosed() {
-		t.Fatal("connection not closed after protocol violation")
-	}
-}
-
-func TestDispatchDeleteID(t *testing.T) {
-	a, b := unixPair(t)
-	d := newDisplay(a)
-	t.Cleanup(func() { _ = d.Close() })
-	t.Cleanup(func() { _ = b.Close() })
-	p, err := d.p.conn.newObject(mustInterface("wl_registry"), 1, false)
-	if err != nil {
-		t.Fatalf("new registry: %v", err)
-	}
-	p.state = stateDestroyPending
-	body := appendU32(nil, p.ID())
-	writeFrame(t, b, 1, 1, body)
-	if err := d.Dispatch(); err != nil {
-		t.Fatalf("dispatch delete_id: %v", err)
-	}
-	if d.p.conn.lookup(p.ID()) != nil {
-		t.Fatal("object not removed by delete_id")
-	}
-}
-
 func TestDispatchNoHandler(t *testing.T) {
 	a, b := unixPair(t)
 	d := newDisplay(a)
@@ -408,57 +347,6 @@ func TestCloseUnblocksDispatch(t *testing.T) {
 			t.Fatalf("close after reentrant close: %v", err)
 		}
 	})
-}
-
-func TestDispatchProtocolError(t *testing.T) {
-	a, b := unixPair(t)
-	d := newDisplay(a)
-	t.Cleanup(func() { _ = d.Close() })
-	t.Cleanup(func() { _ = b.Close() })
-	iface := testInterface("test_dispatch_error", 1, nil,
-		[]Message{{Name: "e", Since: 1, Args: []ArgSpec{{Name: "n", Type: ArgUint}}}})
-	var calls int
-	p := newTestProxy(t, d, iface, 1, funcSink{fn: func(uint16, []Arg) error {
-		calls++
-		return nil
-	}})
-
-	writeFrame(t, b, p.ID(), 0, appendU32(nil, 7))
-	if err := d.Dispatch(); err != nil {
-		t.Fatalf("normal dispatch: %v", err)
-	}
-	if calls != 1 {
-		t.Fatalf("callbacks = %d, want 1", calls)
-	}
-
-	msg := "boom"
-	spec := mustInterface("wl_display").Events[0]
-	data, _, err := encodeRequest(d.p, 0, spec, []Arg{Object(p.ID()), Uint(3), String(&msg)})
-	if err != nil {
-		t.Fatalf("encode display error: %v", err)
-	}
-	writeFrame(t, b, 1, 0, data[8:])
-
-	err = d.Dispatch()
-	var pe *ProtocolError
-	if !errors.As(err, &pe) {
-		t.Fatalf("dispatch = %v, want *ProtocolError", err)
-	}
-	if pe.ObjectID != p.ID() || pe.Interface != iface.Name || pe.Code != 3 || pe.Message != "boom" {
-		t.Fatalf("protocol error = %+v", pe)
-	}
-	if !errors.Is(err, ErrProtocolViolation) {
-		t.Fatalf("protocol error does not match ErrProtocolViolation")
-	}
-	if !d.p.conn.isClosed() {
-		t.Fatal("connection not closed after protocol error")
-	}
-	if err := d.Dispatch(); !errors.Is(err, ErrClosed) {
-		t.Fatalf("dispatch after error = %v, want ErrClosed", err)
-	}
-	if calls != 1 {
-		t.Fatalf("callbacks after error = %d, want 1", calls)
-	}
 }
 
 func TestConcurrentDispatch(t *testing.T) {

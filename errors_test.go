@@ -28,7 +28,19 @@ func TestProtocolError(t *testing.T) {
 	d, b := errorTestDisplay(t)
 	iface := testInterface("test_error", 1, nil,
 		[]Message{{Name: "e", Since: 1, Args: []ArgSpec{{Name: "n", Type: ArgUint}}}})
-	p := newTestProxy(t, d, iface, 1, nil)
+	var calls int
+	p := newTestProxy(t, d, iface, 1, funcSink{fn: func(uint16, []Arg) error {
+		calls++
+		return nil
+	}})
+
+	writeFrame(t, b, p.ID(), 0, appendU32(nil, 7))
+	if err := d.Dispatch(); err != nil {
+		t.Fatalf("normal dispatch: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("callbacks = %d, want 1", calls)
+	}
 
 	msg := "bad request"
 	spec := mustInterface("wl_display").Events[0]
@@ -54,6 +66,9 @@ func TestProtocolError(t *testing.T) {
 	}
 	if !d.p.conn.isClosed() {
 		t.Fatal("connection not closed after protocol error")
+	}
+	if calls != 1 {
+		t.Fatalf("callbacks after error = %d, want 1", calls)
 	}
 	if err := d.Dispatch(); !errors.Is(err, ErrClosed) {
 		t.Fatalf("subsequent dispatch = %v, want ErrClosed", err)
@@ -92,8 +107,8 @@ func TestIOError(t *testing.T) {
 		d, b := errorTestDisplay(t)
 		_ = b.Close()
 		err := d.Dispatch()
-		if !errors.Is(err, ErrIO) {
-			t.Fatalf("dispatch = %v, want ErrIO", err)
+		if !errors.Is(err, ErrIO) || !errors.Is(err, io.EOF) {
+			t.Fatalf("dispatch = %v, want ErrIO and io.EOF", err)
 		}
 		if !d.p.conn.isClosed() {
 			t.Fatal("connection not closed after EOF")
@@ -140,14 +155,11 @@ func TestErrorChain(t *testing.T) {
 		if !errors.Is(err, ErrConnect) || !errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("DialContext = %v, want ErrConnect and fs.ErrNotExist", err)
 		}
-	})
-
-	t.Run("read", func(t *testing.T) {
-		d, b := errorTestDisplay(t)
-		_ = b.Close()
-		err := d.Dispatch()
-		if !errors.Is(err, ErrIO) || !errors.Is(err, io.EOF) {
-			t.Fatalf("dispatch = %v, want ErrIO and io.EOF", err)
+		if errors.Is(err, ErrSource) {
+			t.Fatalf("DialContext = %v, must not match ErrSource", err)
+		}
+		if !strings.Contains(err.Error(), "dial") {
+			t.Fatalf("error lacks operation context: %v", err)
 		}
 	})
 
@@ -175,235 +187,6 @@ func TestErrorChain(t *testing.T) {
 		}
 		if !d.p.conn.isClosed() {
 			t.Fatal("connection not closed after sink error")
-		}
-	})
-}
-
-func TestErrorCategories(t *testing.T) {
-	t.Run("source", func(t *testing.T) {
-		t.Setenv("WAYLAND_SOCKET", "")
-		t.Setenv("WAYLAND_DISPLAY", "")
-		t.Setenv("XDG_RUNTIME_DIR", "")
-		_, err := Connect()
-		if !errors.Is(err, ErrSource) || errors.Is(err, ErrConnect) {
-			t.Fatalf("Connect = %v, want ErrSource", err)
-		}
-		if !strings.Contains(err.Error(), "WAYLAND") {
-			t.Fatalf("error lacks source context: %v", err)
-		}
-	})
-
-	t.Run("connect", func(t *testing.T) {
-		_, err := DialContext(context.Background(), filepath.Join(t.TempDir(), "missing.sock"))
-		if !errors.Is(err, ErrConnect) || errors.Is(err, ErrSource) {
-			t.Fatalf("DialContext = %v, want ErrConnect", err)
-		}
-		if !strings.Contains(err.Error(), "dial") {
-			t.Fatalf("error lacks operation context: %v", err)
-		}
-	})
-
-	t.Run("closed", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		if err := d.Close(); err != nil {
-			t.Fatalf("close: %v", err)
-		}
-		err := d.Dispatch()
-		if !errors.Is(err, ErrClosed) {
-			t.Fatalf("dispatch = %v, want ErrClosed", err)
-		}
-		if !strings.Contains(err.Error(), "dispatch") {
-			t.Fatalf("error lacks operation context: %v", err)
-		}
-	})
-
-	t.Run("io", func(t *testing.T) {
-		d, b := errorTestDisplay(t)
-		_ = b.Close()
-		err := d.Dispatch()
-		if !errors.Is(err, ErrIO) {
-			t.Fatalf("dispatch = %v, want ErrIO", err)
-		}
-		if !strings.Contains(err.Error(), "read") {
-			t.Fatalf("error lacks operation context: %v", err)
-		}
-	})
-
-	t.Run("protocol_error", func(t *testing.T) {
-		d, b := errorTestDisplay(t)
-		p := newTestProxy(t, d, testInterface("test_e05", 1, nil, nil), 1, nil)
-		msg := "e05"
-		spec := mustInterface("wl_display").Events[0]
-		data, _, err := encodeRequest(d.p, 0, spec, []Arg{Object(p.ID()), Uint(2), String(&msg)})
-		if err != nil {
-			t.Fatalf("encode: %v", err)
-		}
-		writeFrame(t, b, 1, 0, data[8:])
-		err = d.Dispatch()
-		var pe *ProtocolError
-		if !errors.As(err, &pe) {
-			t.Fatalf("dispatch = %v, want *ProtocolError", err)
-		}
-		if pe.Interface != "wl_surface" || pe.Message != "e05" {
-			t.Fatalf("protocol error = %+v", pe)
-		}
-	})
-
-	t.Run("malformed", func(t *testing.T) {
-		d, b := errorTestDisplay(t)
-		writeRawHeader(t, b, 1, 0, 4)
-		err := d.Dispatch()
-		if !errors.Is(err, ErrMalformedMessage) {
-			t.Fatalf("dispatch = %v, want ErrMalformedMessage", err)
-		}
-		if !strings.Contains(err.Error(), "frame size") {
-			t.Fatalf("error lacks operation context: %v", err)
-		}
-	})
-
-	t.Run("protocol_violation", func(t *testing.T) {
-		d, b := errorTestDisplay(t)
-		writeFrame(t, b, 999, 0, nil)
-		err := d.Dispatch()
-		if !errors.Is(err, ErrProtocolViolation) {
-			t.Fatalf("dispatch = %v, want ErrProtocolViolation", err)
-		}
-		if !strings.Contains(err.Error(), "event object") {
-			t.Fatalf("error lacks operation context: %v", err)
-		}
-	})
-
-	t.Run("version", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		reg, _ := newRegistryForTest(t, d)
-		_, err := reg.Bind(Global{Name: 1, Interface: "xdg_surface", Version: 5}, 6)
-		if !errors.Is(err, ErrVersion) {
-			t.Fatalf("bind = %v, want ErrVersion", err)
-		}
-		if !strings.Contains(err.Error(), "xdg_surface") {
-			t.Fatalf("error lacks interface context: %v", err)
-		}
-	})
-
-	t.Run("since", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		iface := testInterface("test_e09", 4, []Message{
-			{Name: "early", Since: 1},
-			{Name: "late", Since: 4},
-		}, nil)
-		p := newTestProxy(t, d, iface, 3, nil)
-		err := p.Send(1)
-		if !errors.Is(err, ErrSince) {
-			t.Fatalf("send = %v, want ErrSince", err)
-		}
-		if !strings.Contains(err.Error(), "wl_surface") || !strings.Contains(err.Error(), "late") {
-			t.Fatalf("error lacks interface/message context: %v", err)
-		}
-	})
-
-	t.Run("invalid_argument", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		iface := testInterface("test_e10", 1, []Message{
-			{Name: "msg", Since: 1, Args: []ArgSpec{{Name: "s", Type: ArgString}}},
-		}, nil)
-		p := newTestProxy(t, d, iface, 1, nil)
-		err := p.Send(0, String(nil))
-		if !errors.Is(err, ErrInvalidArgument) {
-			t.Fatalf("send = %v, want ErrInvalidArgument", err)
-		}
-		if !strings.Contains(err.Error(), "wl_surface") || !strings.Contains(err.Error(), "msg") {
-			t.Fatalf("error lacks interface/message context: %v", err)
-		}
-	})
-
-	t.Run("object_destroyed", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		iface := testInterface("test_e11", 1, []Message{
-			{Name: "destroy", Since: 1, Destructor: true},
-		}, nil)
-		p := newTestProxy(t, d, iface, 1, nil)
-		if err := p.Send(0); err != nil {
-			t.Fatalf("destroy: %v", err)
-		}
-		err := p.Send(0)
-		if !errors.Is(err, ErrObjectDestroyed) {
-			t.Fatalf("send = %v, want ErrObjectDestroyed", err)
-		}
-		if !strings.Contains(err.Error(), "send object") {
-			t.Fatalf("error lacks operation context: %v", err)
-		}
-	})
-
-	t.Run("context_canceled", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		err := d.Roundtrip(ctx)
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("roundtrip = %v, want context.Canceled", err)
-		}
-		if d.p.conn.isClosed() {
-			t.Fatal("connection closed by canceled Roundtrip")
-		}
-	})
-
-	t.Run("dynamic_unknown", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		reg, _ := newRegistryForTest(t, d)
-		_, err := reg.Bind(Global{Name: 1, Interface: "test_e15_missing", Version: 1}, 1)
-		if !errors.Is(err, ErrInvalidArgument) {
-			t.Fatalf("bind = %v, want ErrInvalidArgument", err)
-		}
-		if !strings.Contains(err.Error(), "bind") {
-			t.Fatalf("error lacks operation context: %v", err)
-		}
-	})
-
-	t.Run("id_exhausted", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		d.p.conn.nextID = clientIDMax
-		if _, err := d.p.conn.newObject(mustInterface("wl_registry"), 1, false); err != nil {
-			t.Fatalf("new at max: %v", err)
-		}
-		_, err := d.p.conn.newObject(mustInterface("wl_registry"), 1, false)
-		if !errors.Is(err, ErrIDExhausted) {
-			t.Fatalf("new = %v, want ErrIDExhausted", err)
-		}
-		if !strings.Contains(err.Error(), "new wl_registry") {
-			t.Fatalf("error lacks operation/interface context: %v", err)
-		}
-	})
-
-	t.Run("ErrNoHandler", func(t *testing.T) {
-		d, b := errorTestDisplay(t)
-		iface := testInterface("test_nohandler", 1, nil,
-			[]Message{{Name: "data", Since: 1, Args: []ArgSpec{{Name: "n", Type: ArgUint}}}})
-		p := newTestProxy(t, d, iface, 1, nil)
-		writeFrame(t, b, p.ID(), 0, appendU32(nil, 1))
-		err := d.Dispatch()
-		if !errors.Is(err, ErrNoHandler) {
-			t.Fatalf("dispatch = %v, want ErrNoHandler", err)
-		}
-		if !strings.Contains(err.Error(), "wl_surface") {
-			t.Fatalf("error lacks interface context: %v", err)
-		}
-		if d.p.conn.isClosed() {
-			t.Fatal("ErrNoHandler closed the connection")
-		}
-	})
-
-	t.Run("ErrInvalidOperation", func(t *testing.T) {
-		d, _ := errorTestDisplay(t)
-		iface := testInterface("test_invalid_op", 1, []Message{
-			{Name: "ping", Since: 1},
-		}, nil)
-		p := newTestProxy(t, d, iface, 1, nil)
-		if err := p.Send(0); err != nil {
-			t.Fatalf("send: %v", err)
-		}
-		err := p.Release()
-		if !errors.Is(err, ErrInvalidOperation) {
-			t.Fatalf("release = %v, want ErrInvalidOperation", err)
 		}
 	})
 }

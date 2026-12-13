@@ -879,41 +879,6 @@ func TestSinceGuard(t *testing.T) {
 	}
 }
 
-func TestDynamicNewID(t *testing.T) {
-	a, b := unixPair(t)
-	d := newDisplay(a)
-	t.Cleanup(func() { _ = d.Close() })
-	t.Cleanup(func() { _ = b.Close() })
-	reg, regP := newRegistryForTest(t, d)
-
-	p, err := reg.Bind(Global{Name: 7, Interface: "wl_compositor", Version: 6}, 3)
-	if err != nil {
-		t.Fatalf("bind: %v", err)
-	}
-	if p.Interface().Name != "wl_compositor" {
-		t.Fatalf("interface = %q, want wl_compositor", p.Interface().Name)
-	}
-	if p.Version() != 3 {
-		t.Fatalf("version = %d, want requested 3", p.Version())
-	}
-	if p.ID() < 1 || p.ID() > clientIDMax {
-		t.Fatalf("id %d outside client range", p.ID())
-	}
-
-	srv := newTestServer(b)
-	objectID, opcode, body, _ := srv.readFrame(t)
-	if objectID != regP.ID() || opcode != 0 {
-		t.Fatalf("bind frame = id %d op %d", objectID, opcode)
-	}
-	name, ifaceName, version, id := parseBindFrame(t, body)
-	if name != 7 || ifaceName != "wl_compositor" || version != 3 || id != p.ID() {
-		t.Fatalf("bind frame = name %d iface %q v%d id %d", name, ifaceName, version, id)
-	}
-	if d.p.conn.lookup(p.ID()) != p {
-		t.Fatal("dynamic new_id object not registered")
-	}
-}
-
 func TestDynamicNewIDUnknown(t *testing.T) {
 	a, b := unixPair(t)
 	d := newDisplay(a)

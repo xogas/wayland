@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -308,6 +309,12 @@ func TestBindVersion(t *testing.T) {
 	if p.Interface().Name != "xdg_surface" || p.Version() != 5 {
 		t.Fatalf("bound object = %s v%d", p.Interface().Name, p.Version())
 	}
+	if p.ID() < 1 || p.ID() > clientIDMax {
+		t.Fatalf("bound id %d outside client range", p.ID())
+	}
+	if d.p.conn.lookup(p.ID()) != p {
+		t.Fatal("bound object not registered")
+	}
 	srv := newTestServer(b)
 	objectID, opcode, body, _ := srv.readFrame(t)
 	if objectID != reg.Proxy().ID() || opcode != 0 {
@@ -342,10 +349,12 @@ func parseBindFrame(t *testing.T, body []byte) (uint32, string, uint32, uint32) 
 }
 
 type orderedRegistryRecorder struct {
-	events []string
+	globals []Global
+	events  []string
 }
 
 func (r *orderedRegistryRecorder) Global(g Global) {
+	r.globals = append(r.globals, g)
 	r.events = append(r.events, "global:"+g.Interface)
 }
 
@@ -381,5 +390,12 @@ func TestRegistryEventOrder(t *testing.T) {
 		if rec.events[i] != want[i] {
 			t.Fatalf("event %d = %q, want %q", i, rec.events[i], want[i])
 		}
+	}
+	wantGlobals := []Global{
+		{Name: 7, Interface: "wl_compositor", Version: 6},
+		{Name: 9, Interface: "wl_shm", Version: 2},
+	}
+	if !slices.Equal(rec.globals, wantGlobals) {
+		t.Fatalf("globals = %+v", rec.globals)
 	}
 }
