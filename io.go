@@ -25,23 +25,29 @@ func (c *conn) sendRequest(p *Proxy, opcode uint16, args []Arg) error {
 		c.mu.Unlock()
 		return fmt.Errorf("send: %w", ErrInvalidArgument)
 	}
+	c.objectTable.mu.Lock()
 	if p.state != stateAlive || p.tombstone {
+		c.objectTable.mu.Unlock()
 		c.mu.Unlock()
 		return fmt.Errorf("send object %d: %w", p.id, ErrObjectDestroyed)
 	}
 	if p.iface == nil {
+		c.objectTable.mu.Unlock()
 		c.mu.Unlock()
 		return fmt.Errorf("send object %d: nil interface: %w", p.id, ErrInvalidArgument)
 	}
 	if int(opcode) >= len(p.iface.Requests) {
+		c.objectTable.mu.Unlock()
 		c.mu.Unlock()
 		return fmt.Errorf("send %s opcode %d: %w", p.iface.Name, opcode, ErrInvalidArgument)
 	}
 	spec := p.iface.Requests[opcode]
 	if spec.Since > p.version {
+		c.objectTable.mu.Unlock()
 		c.mu.Unlock()
 		return fmt.Errorf("send %s.%s since %d version %d: %w", p.iface.Name, spec.Name, spec.Since, p.version, ErrSince)
 	}
+	c.objectTable.mu.Unlock()
 	c.mu.Unlock()
 
 	// Encoding a dynamic new_id resolves the target object in the object
@@ -54,12 +60,12 @@ func (c *conn) sendRequest(p *Proxy, opcode uint16, args []Arg) error {
 		_ = c.close()
 		return err
 	}
-	c.mu.Lock()
+	c.objectTable.mu.Lock()
 	p.sent = true
 	if spec.Destructor {
 		p.state = stateDestroyPending
 	}
-	c.mu.Unlock()
+	c.objectTable.mu.Unlock()
 	return nil
 }
 

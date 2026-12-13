@@ -78,11 +78,11 @@ func (d *Display) dispatchOne() error {
 		return err
 	}
 
-	c.mu.Lock()
+	c.objectTable.mu.Lock()
 	tombstone := p.tombstone
 	state := p.state
 	sink := p.sink
-	c.mu.Unlock()
+	c.objectTable.mu.Unlock()
 
 	// destroyPending events and canceled Roundtrip tombstones are consumed
 	// explicitly; any received descriptors belong to the discarded event and

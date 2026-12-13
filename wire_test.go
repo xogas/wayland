@@ -197,7 +197,7 @@ func TestWireRoundtrip(t *testing.T) {
 		t.Helper()
 		t.Run(name, func(t *testing.T) {
 			iface := testInterface("test_wire", 1, []Message{{Name: "msg", Since: 1, Args: specs}}, nil)
-			c := &conn{objects: make(map[uint32]*Proxy), nextID: 2}
+			c := newTestConn()
 			p := &Proxy{conn: c, id: 1, version: 1, iface: iface}
 			c.objects[1] = p
 			if prep != nil {
@@ -381,7 +381,7 @@ func coverageMessage(t *testing.T, iface *Interface, spec Message, fdPool []int,
 	}
 	for variant := range variants {
 		args, objects, targets := buildCoverageArgs(spec, fdPool, idc, variant != 0)
-		encConn := &conn{objects: make(map[uint32]*Proxy), nextID: 2}
+		encConn := newTestConn()
 		encParent := &Proxy{conn: encConn, id: 1, version: 1, iface: iface}
 		encConn.objects[1] = encParent
 		for id, p := range targets {
@@ -392,7 +392,7 @@ func coverageMessage(t *testing.T, iface *Interface, spec Message, fdPool []int,
 		if err != nil {
 			t.Fatalf("%s %s: encode: %v", iface.Name, spec.Name, err)
 		}
-		decConn := &conn{objects: make(map[uint32]*Proxy), nextID: 2}
+		decConn := newTestConn()
 		decParent := &Proxy{conn: decConn, id: 1, version: 1, iface: iface}
 		decConn.objects[1] = decParent
 		for id, p := range objects {
@@ -485,7 +485,7 @@ func ifaceForNil(name string) *Interface {
 }
 
 func TestWireMalformed(t *testing.T) {
-	c := &conn{objects: make(map[uint32]*Proxy)}
+	c := newTestConn()
 	parent := &Proxy{version: 1}
 	decode := func(name string, body []byte, specs []ArgSpec) {
 		t.Helper()
@@ -762,7 +762,7 @@ func TestWireInvalidNull(t *testing.T) {
 	run("array_null_allowed", ArgSpec{Name: "v", Type: ArgArray, AllowNull: true}, Array(nil), true)
 
 	t.Run("decode_non_allow_null", func(t *testing.T) {
-		c := &conn{objects: make(map[uint32]*Proxy)}
+		c := newTestConn()
 		parent := &Proxy{version: 1}
 		cases := [][]ArgSpec{
 			{{Name: "s", Type: ArgString}},

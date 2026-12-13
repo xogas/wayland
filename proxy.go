@@ -56,8 +56,8 @@ func (p *Proxy) SetSink(sink EventSink) error {
 	if sink == nil {
 		return fmt.Errorf("set sink: %w", ErrInvalidArgument)
 	}
-	p.conn.mu.Lock()
-	defer p.conn.mu.Unlock()
+	p.conn.objectTable.mu.Lock()
+	defer p.conn.objectTable.mu.Unlock()
 	if p.sink != nil {
 		return fmt.Errorf("set sink: %w", ErrInvalidOperation)
 	}
@@ -84,9 +84,9 @@ func (p *Proxy) newObjectWithVersion(iface *Interface, version uint32) (*Proxy, 
 }
 
 func (p *Proxy) markServerOwned() {
-	p.conn.mu.Lock()
+	p.conn.objectTable.mu.Lock()
 	p.serverOwned = true
-	p.conn.mu.Unlock()
+	p.conn.objectTable.mu.Unlock()
 }
 
 // Release frees an object that has never been sent.

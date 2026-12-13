@@ -1,11 +1,31 @@
 package wayland
 
-import "fmt"
+import (
+	"fmt"
+	"sync"
+)
 
-func (c *conn) lookup(id uint32) *Proxy {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.objects[id]
+// objectTable owns the object map, the client ID allocator, and the mutable
+// state of every Proxy. Its mutex is taken after conn.mu in newObject,
+// newIncomingObject, and sendRequest; no path takes conn.mu while holding it.
+type objectTable struct {
+	mu      sync.Mutex
+	owner   *conn
+	objects map[uint32]*Proxy
+	nextID  uint32
+	free    []uint32
+}
+
+func (t *objectTable) initTable(owner *conn) {
+	t.owner = owner
+	t.objects = make(map[uint32]*Proxy)
+	t.nextID = 2
+}
+
+func (t *objectTable) lookup(id uint32) *Proxy {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.objects[id]
 }
 
 func (c *conn) newObject(iface *Interface, version uint32, serverOwned bool) (*Proxy, error) {
@@ -14,25 +34,31 @@ func (c *conn) newObject(iface *Interface, version uint32, serverOwned bool) (*P
 	if c.closed {
 		return nil, ErrClosed
 	}
+	return c.insert(iface, version, serverOwned)
+}
+
+func (t *objectTable) insert(iface *Interface, version uint32, serverOwned bool) (*Proxy, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if iface == nil {
 		return nil, fmt.Errorf("new object: nil interface: %w", ErrInvalidArgument)
 	}
 	if version < 1 || version > iface.Version {
 		return nil, fmt.Errorf("new %s v%d: %w", iface.Name, version, ErrVersion)
 	}
-	id, err := c.allocIDLocked()
+	id, err := t.allocIDLocked()
 	if err != nil {
 		return nil, fmt.Errorf("new %s v%d: %w", iface.Name, version, err)
 	}
 	p := &Proxy{
-		conn:        c,
+		conn:        t.owner,
 		id:          id,
 		version:     version,
 		iface:       iface,
 		state:       stateAlive,
 		serverOwned: serverOwned,
 	}
-	c.objects[id] = p
+	t.objects[id] = p
 	return p, nil
 }
 
@@ -42,48 +68,54 @@ func (c *conn) newIncomingObject(iface *Interface, version uint32, id uint32) (*
 	if c.closed {
 		return nil, ErrClosed
 	}
+	return c.insertIncoming(iface, version, id)
+}
+
+func (t *objectTable) insertIncoming(iface *Interface, version uint32, id uint32) (*Proxy, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if iface == nil || id == 0 || version < 1 || version > iface.Version {
 		return nil, fmt.Errorf("incoming %v id %d v%d: %w", iface, id, version, ErrProtocolViolation)
 	}
-	if _, exists := c.objects[id]; exists {
+	if _, exists := t.objects[id]; exists {
 		return nil, fmt.Errorf("incoming object %d: %w", id, ErrProtocolViolation)
 	}
 	p := &Proxy{
-		conn:        c,
+		conn:        t.owner,
 		id:          id,
 		version:     version,
 		iface:       iface,
 		state:       stateAlive,
 		serverOwned: true,
 	}
-	c.objects[id] = p
+	t.objects[id] = p
 	return p, nil
 }
 
-func (c *conn) allocIDLocked() (uint32, error) {
-	for n := len(c.free); n > 0; n = len(c.free) {
-		id := c.free[n-1]
-		c.free = c.free[:n-1]
+func (t *objectTable) allocIDLocked() (uint32, error) {
+	for n := len(t.free); n > 0; n = len(t.free) {
+		id := t.free[n-1]
+		t.free = t.free[:n-1]
 		if id >= 1 && id <= clientIDMax {
 			return id, nil
 		}
 	}
 	// ID 0 is never an object and ID 1 is reserved for wl_display.
-	if c.nextID < 2 {
-		c.nextID = 2
+	if t.nextID < 2 {
+		t.nextID = 2
 	}
-	if c.nextID > clientIDMax {
+	if t.nextID > clientIDMax {
 		return 0, ErrIDExhausted
 	}
-	id := c.nextID
-	c.nextID++
+	id := t.nextID
+	t.nextID++
 	return id, nil
 }
 
-func (c *conn) release(p *Proxy) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if p == nil || p.conn != c {
+func (t *objectTable) release(p *Proxy) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if p == nil || p.conn != t.owner {
 		return fmt.Errorf("release: %w", ErrInvalidArgument)
 	}
 	if p.sent {
@@ -92,9 +124,9 @@ func (c *conn) release(p *Proxy) error {
 	if p.state == stateDestroyed {
 		return nil
 	}
-	delete(c.objects, p.id)
+	delete(t.objects, p.id)
 	if p.id >= 1 && p.id <= clientIDMax {
-		c.free = append(c.free, p.id)
+		t.free = append(t.free, p.id)
 	}
 	p.state = stateDestroyed
 	return nil
@@ -103,11 +135,11 @@ func (c *conn) release(p *Proxy) error {
 // deleteID handles wl_display.delete_id. A live client-owned object may not be
 // deleted: only destroyPending objects and server-owned objects (for example a
 // wl_callback that received done) are eligible.
-func (c *conn) deleteID(id uint32) error {
-	c.mu.Lock()
-	p, ok := c.objects[id]
+func (t *objectTable) deleteID(id uint32) error {
+	t.mu.Lock()
+	p, ok := t.objects[id]
 	if !ok {
-		c.mu.Unlock()
+		t.mu.Unlock()
 		// Unknown server-range children belong to an interface this client has
 		// no signature for; delete_id for them is safe to ignore. Unknown
 		// client-range IDs remain protocol errors.
@@ -118,36 +150,36 @@ func (c *conn) deleteID(id uint32) error {
 	}
 	if !p.serverOwned && p.state != stateDestroyPending {
 		name := p.iface.Name
-		c.mu.Unlock()
+		t.mu.Unlock()
 		return fmt.Errorf("delete_id %d for live %s: %w", id, name, ErrProtocolViolation)
 	}
-	delete(c.objects, id)
+	delete(t.objects, id)
 	p.state = stateDestroyed
 	if id >= 1 && id <= clientIDMax {
-		c.free = append(c.free, id)
+		t.free = append(t.free, id)
 	}
-	c.mu.Unlock()
+	t.mu.Unlock()
 	return nil
 }
 
-func (c *conn) markTombstone(p *Proxy) {
+func (t *objectTable) markTombstone(p *Proxy) {
 	if p == nil {
 		return
 	}
-	c.mu.Lock()
-	if c.objects[p.id] == p {
+	t.mu.Lock()
+	if t.objects[p.id] == p {
 		p.tombstone = true
 	}
-	c.mu.Unlock()
+	t.mu.Unlock()
 }
 
-func (c *conn) markDestroyPending(p *Proxy) {
+func (t *objectTable) markDestroyPending(p *Proxy) {
 	if p == nil {
 		return
 	}
-	c.mu.Lock()
-	if c.objects[p.id] == p && p.state == stateAlive {
+	t.mu.Lock()
+	if t.objects[p.id] == p && p.state == stateAlive {
 		p.state = stateDestroyPending
 	}
-	c.mu.Unlock()
+	t.mu.Unlock()
 }

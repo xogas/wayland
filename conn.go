@@ -12,7 +12,17 @@ const (
 	messageMax  = 65535
 )
 
+// conn owns one Wayland connection. Lock order, outer to inner:
+//
+//	dispatchMu -> writeMu, conn.mu, objectTable.mu, fdQueue.mu
+//	writeMu -> conn.mu
+//	conn.mu -> objectTable.mu, fdQueue.mu
+//	closeMu -> conn.mu, fdQueue.mu
+//
+// objectTable.mu and fdQueue.mu are leaves; no path takes conn.mu while
+// holding either.
 type conn struct {
+	objectTable
 	uc             *net.UnixConn
 	mu             sync.Mutex
 	writeMu        sync.Mutex
@@ -20,9 +30,6 @@ type conn struct {
 	closeMu        sync.Mutex
 	dispatchWG     sync.WaitGroup
 	callbackActive atomic.Bool
-	objects        map[uint32]*Proxy
-	nextID         uint32
-	free           []uint32
 	closed         bool
 	rbuf           []byte
 	fds            fdQueue

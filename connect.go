@@ -85,11 +85,8 @@ func resolveSource() (string, int, error) {
 }
 
 func newDisplay(uc *net.UnixConn) *Display {
-	c := &conn{
-		uc:      uc,
-		objects: make(map[uint32]*Proxy),
-		nextID:  2,
-	}
+	c := &conn{uc: uc}
+	c.initTable(c)
 	p := &Proxy{
 		conn:    c,
 		id:      1,

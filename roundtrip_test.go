@@ -57,9 +57,9 @@ func TestRoundtripCancel(t *testing.T) {
 		t.Fatal("canceled callback was removed before delete_id")
 	}
 	rec := &countSink{}
-	d.p.conn.mu.Lock()
+	d.p.conn.objectTable.mu.Lock()
 	p.sink = rec
-	d.p.conn.mu.Unlock()
+	d.p.conn.objectTable.mu.Unlock()
 
 	// The server's late done must be consumed silently, not delivered.
 	writeFrame(t, b, cbID, 0, appendU32(nil, 0))

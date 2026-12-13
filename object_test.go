@@ -6,7 +6,9 @@ import (
 )
 
 func newTestConn() *conn {
-	return &conn{objects: make(map[uint32]*Proxy), nextID: 2}
+	c := &conn{}
+	c.initTable(c)
+	return c
 }
 
 func TestObjectIDAllocation(t *testing.T) {
@@ -71,7 +73,8 @@ func TestObjectVersionAndExhaustion(t *testing.T) {
 	if _, err := c.newObject(nil, 1, false); !errors.Is(err, ErrInvalidArgument) {
 		t.Fatalf("nil iface = %v, want ErrInvalidArgument", err)
 	}
-	c2 := &conn{objects: make(map[uint32]*Proxy), nextID: clientIDMax}
+	c2 := newTestConn()
+	c2.nextID = clientIDMax
 	p, err := c2.newObject(mustInterface("wl_registry"), 1, false)
 	if err != nil {
 		t.Fatalf("max id: %v", err)
