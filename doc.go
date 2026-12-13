@@ -1,34 +1,12 @@
-// Package wayland is a pure Go Wayland client library for linux/amd64.
+// Package wayland is a pure Go client for the Wayland protocol on linux/amd64.
+// It targets the protocol, not a specific compositor.
 //
-// It uses the standard library only: no CGO, no libwayland, no
-// wayland-scanner. Protocol bindings are generated from wayland-protocols/
-// by cmd/wayland-gen.
+// It uses only the standard library: no CGO, no libwayland, no
+// wayland-scanner. Connect or Dial opens a Display; Proxy values represent
+// protocol objects, Send encodes requests, and Dispatch and Roundtrip deliver
+// events to EventSink values.
 //
-// Files:
-//
-//	arg.go        wire argument constructors and accessors
-//	conn.go       connection state, dispatch guard
-//	connect.go    Connect, Dial, socket resolution
-//	dispatch.go   Dispatch, frame dispatch, event delivery
-//	errors.go     error sentinels, ProtocolError
-//	interface.go  interface metadata, InterfaceByName
-//	io.go         read/write loop, frame IO, fd queue, close
-//	object.go     object table, client IDs, delete_id
-//	proxy.go      Proxy, EventSink, Global
-//	roundtrip.go  Roundtrip, cancellation, tombstone
-//	wire.go       request encoding, event decoding
-//
-// Generated files:
-//
-//	wayland_gen.go     core wl_* bindings from wayland.xml
-//	interfaces_gen.go  metadata for all interfaces
-//	protocols/         per-XML protocol packages
-//
-// Tools and examples:
-//
-//	cmd/wayland-gen   XML -> Go bindings
-//	cmd/wayland-info  print globals and output/seat/shm details
-//	examples/         standalone programs: registry, output, input, and
-//	                  shm-surface, xdg-shell, cube, imageviewer, subsurface,
-//	                  clipboard, cursor, dmabuf
+// Core wl_* interfaces live in this package. Extension protocols are generated
+// into subpackages of protocols/; bind an advertised global with the generated
+// helpers or Registry.Bind.
 package wayland
