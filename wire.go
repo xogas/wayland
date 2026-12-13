@@ -248,9 +248,9 @@ func (c *conn) decodeArgs(body []byte, specs []ArgSpec, parent *Proxy) ([]Arg, e
 			off = align4(off)
 			args = append(args, Array(b))
 		case ArgFD:
-			fd, err := c.takeFD()
-			if err != nil {
-				return nil, err
+			fd, ok := c.fds.take()
+			if !ok {
+				return nil, fmt.Errorf("missing fd: %w", ErrMalformedMessage)
 			}
 			args = append(args, FD(fd))
 		case ArgNewID:

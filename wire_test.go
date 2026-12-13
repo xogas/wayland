@@ -220,7 +220,7 @@ func TestWireRoundtrip(t *testing.T) {
 					delete(c.objects, vals[i].u32)
 				}
 			}
-			c.fds = append([]int(nil), fds...)
+			c.fds.push(fds)
 			got, err := c.decodeArgs(data[8:], specs, p)
 			if err != nil {
 				t.Fatalf("decode: %v", err)
@@ -399,7 +399,7 @@ func coverageMessage(t *testing.T, iface *Interface, spec Message, fdPool []int,
 			p.conn = decConn
 			decConn.objects[id] = p
 		}
-		decConn.fds = append([]int(nil), fds...)
+		decConn.fds.push(fds)
 		got, err := decConn.decodeArgs(data[8:], spec.Args, decParent)
 		if err != nil {
 			t.Fatalf("%s %s: decode: %v", iface.Name, spec.Name, err)

@@ -119,9 +119,7 @@ func TestRegistryBind(t *testing.T) {
 	if err := d.Roundtrip(ctx3); err != nil {
 		t.Fatalf("connection unusable after registry bind: %v", err)
 	}
-	d.p.conn.mu.Lock()
-	queuedFDs := len(d.p.conn.fds)
-	d.p.conn.mu.Unlock()
+	queuedFDs := d.p.conn.fds.len()
 	t.Logf("queued_fds_after_roundtrips=%d", queuedFDs)
 }
 

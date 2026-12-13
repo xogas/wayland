@@ -155,7 +155,7 @@ func (c *conn) readMore() error {
 		return fmt.Errorf("read: %w", ErrClosed)
 	}
 	c.rbuf = append(c.rbuf, buf[:n]...)
-	c.fds = append(c.fds, fds...)
+	c.fds.push(fds)
 	c.mu.Unlock()
 	return nil
 }
@@ -196,17 +196,6 @@ func (c *conn) unreadFrame(objectID uint32, opcode uint16, body []byte) {
 	c.mu.Unlock()
 }
 
-func (c *conn) takeFD() (int, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.fds) == 0 {
-		return 0, fmt.Errorf("missing fd: %w", ErrMalformedMessage)
-	}
-	fd := c.fds[0]
-	c.fds = c.fds[1:]
-	return fd, nil
-}
-
 // Close closes the connection. It closes the socket first, then waits for an
 // in-flight Dispatch or Roundtrip to exit. Calling Close from a callback is an
 // invalid reentrant operation and returns ErrInvalidOperation without waiting.
@@ -240,15 +229,13 @@ func (c *conn) close() error {
 	}
 	c.closed = true
 	uc := c.uc
-	fds := c.fds
-	c.fds = nil
 	c.mu.Unlock()
 
 	var err error
 	if uc != nil {
 		err = uc.Close()
 	}
-	closeFDs(fds)
+	c.fds.close()
 	return err
 }
 

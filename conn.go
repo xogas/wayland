@@ -25,7 +25,7 @@ type conn struct {
 	free           []uint32
 	closed         bool
 	rbuf           []byte
-	fds            []int
+	fds            fdQueue
 	// roundtrip is non-nil only while a Roundtrip is active. The goroutine
 	// that holds dispatchMu reads and writes it.
 	roundtrip *roundtripState
