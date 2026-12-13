@@ -24,6 +24,9 @@ func Connect() (*Display, error) {
 
 // DialContext opens path as a Wayland connection; ctx bounds only the dial.
 func DialContext(ctx context.Context, path string) (*Display, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("dial: nil context: %w", ErrInvalidArgument)
+	}
 	if path == "" {
 		return nil, fmt.Errorf("dial: empty path: %w", ErrSource)
 	}

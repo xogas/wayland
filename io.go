@@ -47,6 +47,7 @@ func (c *conn) sendRequest(p *Proxy, opcode uint16, args []Arg) error {
 		c.lifecycle.mu.Unlock()
 		return fmt.Errorf("send %s.%s since %d version %d: %w", p.iface.Name, spec.Name, spec.Since, p.version, ErrSince)
 	}
+	p.sending++
 	c.objectTable.mu.Unlock()
 	c.lifecycle.mu.Unlock()
 
@@ -54,13 +55,20 @@ func (c *conn) sendRequest(p *Proxy, opcode uint16, args []Arg) error {
 	// table, so it must happen outside c.lifecycle.mu.
 	data, fds, err := encodeRequest(p, opcode, spec, args)
 	if err != nil {
+		c.objectTable.mu.Lock()
+		p.sending--
+		c.objectTable.mu.Unlock()
 		return err
 	}
 	if err := c.write(data, fds); err != nil {
+		c.objectTable.mu.Lock()
+		p.sending--
+		c.objectTable.mu.Unlock()
 		_ = c.close()
 		return err
 	}
 	c.objectTable.mu.Lock()
+	p.sending--
 	p.sent = true
 	if spec.Destructor {
 		p.state = stateDestroyPending

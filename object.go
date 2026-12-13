@@ -119,6 +119,12 @@ func (t *objectTable) release(p *Proxy) error {
 	if p == nil || p.conn != t.owner {
 		return fmt.Errorf("release: %w", ErrInvalidArgument)
 	}
+	if p.serverOwned {
+		return fmt.Errorf("release %d: server-owned: %w", p.id, ErrInvalidOperation)
+	}
+	if p.sending != 0 {
+		return fmt.Errorf("release %d: send in flight: %w", p.id, ErrInvalidOperation)
+	}
 	if p.sent {
 		return fmt.Errorf("release %d: %w", p.id, ErrInvalidOperation)
 	}
