@@ -507,7 +507,7 @@ func TestRegistryBindWireArgs(t *testing.T) {
 }
 
 func metaLineMatches(data []byte, prefix, suffix string) bool {
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, prefix) && strings.HasSuffix(line, suffix) {
 			return true

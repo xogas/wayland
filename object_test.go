@@ -160,7 +160,7 @@ func TestNonDestructorStaysAlive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new object: %v", err)
 	}
-	for n := 0; n < 2; n++ {
+	for n := range 2 {
 		if err := p.Send(0); err != nil {
 			t.Fatalf("send %d: %v", n, err)
 		}

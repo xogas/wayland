@@ -106,7 +106,7 @@ func TestIOError(t *testing.T) {
 		p := newTestProxy(t, d, iface, 1, nil)
 		_ = b.Close()
 		var err error
-		for i := 0; i < 100; i++ {
+		for range 100 {
 			if err = p.Send(0); err != nil {
 				break
 			}

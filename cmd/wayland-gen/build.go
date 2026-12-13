@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -81,12 +82,7 @@ func buildCorpus(parsed []parsedSource) *corpus {
 }
 
 func containsPkg(pkgs []*pkg, want *pkg) bool {
-	for _, p := range pkgs {
-		if p == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(pkgs, want)
 }
 
 func packageFor(src sourceFile, seen map[string]*pkg) *pkg {

@@ -342,9 +342,9 @@ func (a *app) createShmBuffer(width int32, height int32, fill func([]byte)) (*sh
 
 // fillCheckerboard uses two dark tones so the child's motion stands out.
 func fillCheckerboard(buf []byte) {
-	for y := 0; y < parentHeight; y++ {
+	for y := range parentHeight {
 		row := y * parentWidth * 4
-		for x := 0; x < parentWidth; x++ {
+		for x := range parentWidth {
 			color := checkerDark
 			if (x/checkerCell+y/checkerCell)%2 == 0 {
 				color = checkerLight
@@ -358,9 +358,9 @@ func fillCheckerboard(buf []byte) {
 // translation visible.
 func fillChild(buf []byte) {
 	centerX, centerY := childSize/2, childSize/2
-	for y := 0; y < childSize; y++ {
+	for y := range childSize {
 		row := y * childSize * 4
-		for x := 0; x < childSize; x++ {
+		for x := range childSize {
 			color := childFill
 			switch {
 			case x < childBorderPx || y < childBorderPx ||

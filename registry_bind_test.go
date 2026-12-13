@@ -189,7 +189,7 @@ func TestRegistryBindError(t *testing.T) {
 	const serverMessage = "bind rejected by fake server"
 	spec := mustInterface("wl_display").Events[0]
 	errorBody, _, err := encodeRequest(d.p, 0, spec, []Arg{
-		Object(bound.Proxy.ID()), Uint(3), String(ptr(serverMessage)),
+		Object(bound.Proxy.ID()), Uint(3), String(new(serverMessage)),
 	})
 	if err != nil {
 		t.Fatalf("encode wl_display.error: %v", err)
@@ -215,8 +215,6 @@ func TestRegistryBindError(t *testing.T) {
 	}
 	t.Logf("bind failure report: %s", report)
 }
-
-func ptr(s string) *string { return &s }
 
 func TestRawBindWire(t *testing.T) {
 	a, b := unixPair(t)
@@ -370,7 +368,7 @@ func TestRegistryEventOrder(t *testing.T) {
 	writeFrame(t, b, p.ID(), 0, registryGlobalBody(7, "wl_compositor", 6))
 	writeFrame(t, b, p.ID(), 1, appendU32(nil, 7))
 	writeFrame(t, b, p.ID(), 0, registryGlobalBody(9, "wl_shm", 2))
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if err := d.Dispatch(); err != nil {
 			t.Fatalf("dispatch %d: %v", i, err)
 		}

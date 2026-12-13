@@ -67,10 +67,7 @@ func (p *Proxy) Send(opcode uint16, args ...Arg) error {
 
 // NewObject allocates a child object at min(parent version, interface version).
 func (p *Proxy) NewObject(iface *Interface) (*Proxy, error) {
-	version := p.version
-	if iface.Version < version {
-		version = iface.Version
-	}
+	version := min(iface.Version, p.version)
 	return p.conn.newObject(iface, version, false)
 }
 

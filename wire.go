@@ -302,10 +302,7 @@ func (c *conn) decodeArgs(body []byte, specs []ArgSpec, parent *Proxy) ([]Arg, e
 			if !okInterface {
 				return nil, fmt.Errorf("decode new_id interface %q: %w", as.Interface, ErrProtocolViolation)
 			}
-			version := parent.version
-			if iface.Version < version {
-				version = iface.Version
-			}
+			version := min(iface.Version, parent.version)
 			p, err := c.newIncomingObject(iface, version, id)
 			if err != nil {
 				return nil, err

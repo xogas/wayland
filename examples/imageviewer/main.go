@@ -224,8 +224,8 @@ func loadImage(path string) (image.Image, error) {
 func generatedPattern() *image.RGBA {
 	const w, h, border, cell = 480, 320, 4, 32
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			c := color.RGBA{
 				R: uint8(x * 255 / (w - 1)),
 				G: uint8(y * 255 / (h - 1)),
@@ -266,10 +266,10 @@ func blitARGB8888(dst []byte, img image.Image, dstW, dstH int) {
 	b := img.Bounds()
 	srcW, srcH := b.Dx(), b.Dy()
 	rgba, isRGBA := img.(*image.RGBA)
-	for y := 0; y < dstH; y++ {
+	for y := range dstH {
 		sy := b.Min.Y + (2*y+1)*srcH/(2*dstH)
 		row := dst[y*dstW*4 : (y+1)*dstW*4]
-		for x := 0; x < dstW; x++ {
+		for x := range dstW {
 			sx := b.Min.X + (2*x+1)*srcW/(2*dstW)
 			var v uint32
 			if isRGBA {

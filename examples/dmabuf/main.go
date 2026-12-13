@@ -91,7 +91,7 @@ type drmDevice struct {
 // nodes (no DRM master needed) then card nodes; CREATE_DUMB failures are skipped.
 func openDRMDevice() (*drmDevice, error) {
 	paths := []string{"/dev/dri/renderD128", "/dev/dri/renderD129", "/dev/dri/renderD130"}
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		paths = append(paths, fmt.Sprintf("/dev/dri/card%d", i))
 	}
 	var lastDumbErr error
@@ -162,8 +162,8 @@ func (d *drmDevice) mapDumb() error {
 // fillPattern writes an opaque ARGB8888 pattern; alpha 0xff means premultiplied
 // values are the straight ones.
 func fillPattern(pixels []byte, width int, height int, pitch int) {
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
+	for y := range height {
+		for x := range width {
 			r, g := uint32(x)*255/uint32(width-1), uint32(y)*255/uint32(height-1)
 			b := uint32(0x30)
 			if (x+y)/16%2 == 0 { // diagonal stripes

@@ -235,8 +235,8 @@ func TestWireRoundtrip(t *testing.T) {
 	run("fixed_zero", []ArgSpec{{Name: "v", Type: ArgFixed}}, []Arg{Fixed(0)}, nil)
 	run("fixed_positive", []ArgSpec{{Name: "v", Type: ArgFixed}}, []Arg{Fixed(1.25)}, nil)
 	run("string_null", []ArgSpec{{Name: "v", Type: ArgString, AllowNull: true}}, []Arg{String(nil)}, nil)
-	run("string_empty", []ArgSpec{{Name: "v", Type: ArgString}}, []Arg{String(strPtr(""))}, nil)
-	run("string_value", []ArgSpec{{Name: "v", Type: ArgString}}, []Arg{String(strPtr("hello"))}, nil)
+	run("string_empty", []ArgSpec{{Name: "v", Type: ArgString}}, []Arg{String(new(""))}, nil)
+	run("string_value", []ArgSpec{{Name: "v", Type: ArgString}}, []Arg{String(new("hello"))}, nil)
 	run("array_null", []ArgSpec{{Name: "v", Type: ArgArray, AllowNull: true}}, []Arg{Array(nil)}, nil)
 	run("array_empty", []ArgSpec{{Name: "v", Type: ArgArray}}, []Arg{Array([]byte{})}, nil)
 	run("array_value", []ArgSpec{{Name: "v", Type: ArgArray}}, []Arg{Array([]byte{1, 2, 3, 4, 5})}, nil)
@@ -262,7 +262,7 @@ func TestWireRoundtrip(t *testing.T) {
 		{Name: "o", Type: ArgObject, AllowNull: true},
 	}
 	allVals := []Arg{
-		Int(-9), Uint(11), Fixed(-1.5), String(strPtr("abc")), Array([]byte{9, 8, 7}),
+		Int(-9), Uint(11), Fixed(-1.5), String(new("abc")), Array([]byte{9, 8, 7}),
 		FD(rfd), NewID(9004), Object(0),
 	}
 	run("all_types", allSpecs, allVals, nil)
@@ -280,8 +280,6 @@ func TestWireRoundtrip(t *testing.T) {
 		}
 	})
 }
-
-func strPtr(s string) *string { return &s }
 
 func compareWireValues(t *testing.T, specs []ArgSpec, want, got []Arg) {
 	t.Helper()
@@ -343,7 +341,7 @@ func compareWireValues(t *testing.T, specs []ArgSpec, want, got []Arg) {
 func TestWireCoverage(t *testing.T) {
 	var files []*os.File
 	var fdPool []int
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		r, w, err := os.Pipe()
 		if err != nil {
 			t.Fatalf("pipe: %v", err)
@@ -436,9 +434,9 @@ func buildCoverageArgs(spec Message, fdPool []int, idc *uint32, null bool) ([]Ar
 			case null && as.AllowNull:
 				args = append(args, String(nil))
 			case i%2 == 0:
-				args = append(args, String(strPtr("wire")))
+				args = append(args, String(new("wire")))
 			default:
-				args = append(args, String(strPtr("")))
+				args = append(args, String(new("")))
 			}
 		case ArgArray:
 			if null && as.AllowNull {

@@ -164,10 +164,10 @@ func TestDispatchSerial(t *testing.T) {
 		t.Fatalf("set sink: %v", err)
 	}
 
-	for i := 0; i < count; i++ {
+	for i := range count {
 		writeFrame(t, b, p.ID(), 0, appendU32(nil, uint32(i)))
 	}
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if err := d.Dispatch(); err != nil {
 			t.Fatalf("dispatch %d: %v", i, err)
 		}
@@ -185,7 +185,7 @@ func TestDispatchSerial(t *testing.T) {
 	}
 
 	srv := newTestServer(b)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		objectID, opcode, body, _ := srv.readFrame(t)
 		if objectID != p.ID() || opcode != 0 {
 			t.Fatalf("request %d = id %d op %d", i, objectID, opcode)
@@ -220,7 +220,7 @@ func TestConcurrentSend(t *testing.T) {
 	readCh := make(chan readResult, 1)
 	go func() {
 		var res readResult
-		for i := 0; i < total; i++ {
+		for range total {
 			objectID, opcode, body, _, err := srv.nextFrame()
 			if err != nil {
 				res.err = err
@@ -246,11 +246,11 @@ func TestConcurrentSend(t *testing.T) {
 
 	var wg sync.WaitGroup
 	errCh := make(chan error, workers)
-	for w := 0; w < workers; w++ {
+	for w := range workers {
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
-			for seq := 0; seq < perWork; seq++ {
+			for seq := range perWork {
 				if err := p.Send(0, Int(int32(worker)), Int(int32(seq))); err != nil {
 					errCh <- err
 					return
@@ -320,12 +320,10 @@ func TestCloseUnblocksDispatch(t *testing.T) {
 		const goroutines = 8
 		errCh := make(chan error, goroutines)
 		var wg sync.WaitGroup
-		for i := 0; i < goroutines; i++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+		for range goroutines {
+			wg.Go(func() {
 				errCh <- d.Close()
-			}()
+			})
 		}
 		wg.Wait()
 		close(errCh)
@@ -482,17 +480,15 @@ func TestConcurrentDispatch(t *testing.T) {
 	}})
 
 	const events = 32
-	for i := 0; i < events; i++ {
+	for i := range events {
 		writeFrame(t, b, p.ID(), 0, appendU32(nil, uint32(i)))
 	}
 	_ = b.Close()
 
 	errCh := make(chan error, 2)
 	var wg sync.WaitGroup
-	for i := 0; i < 2; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range 2 {
+		wg.Go(func() {
 			for {
 				err := d.Dispatch()
 				if err != nil {
@@ -500,7 +496,7 @@ func TestConcurrentDispatch(t *testing.T) {
 					return
 				}
 			}
-		}()
+		})
 	}
 	done := make(chan struct{})
 	go func() {

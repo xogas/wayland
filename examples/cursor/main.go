@@ -368,9 +368,9 @@ func (a *app) createCustomCursor() error {
 // drawCursorArrow draws a white arrow triangle with a black outline on a
 // transparent background; the tip is the hotspot.
 func drawCursorArrow(pixels []byte) {
-	for y := 0; y < cursorSize; y++ {
+	for y := range cursorSize {
 		width := 1 + y*3/4
-		for x := 0; x < width; x++ {
+		for x := range width {
 			color := uint32(0xffffffff)
 			if x == 0 || x == width-1 || y == cursorSize-1 {
 				color = 0xff000000
