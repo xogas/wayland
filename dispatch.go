@@ -34,7 +34,7 @@ func (d *Display) dispatchOne() error {
 		return err
 	}
 	if st := c.roundtrip; st != nil && st.canceled.Load() {
-		st.unread(c, objectID, opcode, body)
+		c.unreadFrame(objectID, opcode, body)
 		return errSoftTimeout
 	}
 	if objectID == 1 {

@@ -48,12 +48,6 @@ func (s *roundtripState) cancel(c *conn) {
 	_ = s.uc.SetReadDeadline(time.Now())
 }
 
-// unread puts a frame consumed after cancellation back at the front of the read
-// buffer so the next Dispatch can deliver it.
-func (s *roundtripState) unread(c *conn, objectID uint32, opcode uint16, body []byte) {
-	c.unreadFrame(objectID, opcode, body)
-}
-
 // Roundtrip waits until the compositor has processed all earlier requests.
 // Context cancellation aborts the wait without closing the connection.
 func (d *Display) Roundtrip(ctx context.Context) error {
