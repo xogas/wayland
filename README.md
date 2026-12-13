@@ -60,6 +60,18 @@ compositor, err := wayland.BindCompositor(reg, compositorGlobal)
 
 Events are delivered through handlers you pass at bind time; see [examples/](./examples/) for complete programs.
 
+## Generated vs hand-written
+
+The protocol surface is generated; the client runtime is hand-written.
+
+- **Protocol surface** (interfaces, requests, events, enums): generated from the vendored upstream `wayland-protocols/` tree and `cmd/wayland-gen`. Replace the tree or edit the generator, then run `make generate`.
+- **Binding shape** (Go names, signatures, handlers, packages): controlled by the hand-written generator. Edit `cmd/wayland-gen`, then run `make generate`.
+- **Client runtime** (connection, dispatch, objects, wire format, fd ownership, roundtrip, errors): hand-written. Edit the hand-written root files.
+- **Examples, tests**: hand-written. Edit `examples/`, or `*_test.go`.
+- **Build, CI, docs**: hand-written. Edit `Makefile`, `.github/`, `README.md`, or `AGENTS.md`.
+
+`wayland_gen.go`, `interfaces_gen.go`, and `protocols/**` are `make generate` output. Never edit them, including their comments. Include the regenerated output in the same change as the generator or XML change.
+
 ## License
 
 MIT - see [LICENSE](./LICENSE) for details.
