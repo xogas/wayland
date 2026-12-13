@@ -1,6 +1,6 @@
 # wayland
 
-Pure-Go Wayland client library for linux/amd64. Standard library only: no CGO.
+Pure-Go Wayland client library for linux/amd64. Standard library only: no CGO. Protocol bindings are generated from the vendored Wayland 1.26.0 and wayland-protocols 1.50 sources.
 
 ## Install
 
@@ -58,22 +58,7 @@ Globals are bound through generated helpers or the generic `Registry.Bind`:
 compositor, err := wayland.BindCompositor(reg, compositorGlobal)
 ```
 
-Events are delivered through handlers you pass at bind time; see
-[examples/](./examples/) for complete programs.
-
-## Examples
-
-| Example | Shows |
-| --- | --- |
-| [shm-surface](./examples/shm-surface) | minimal wl_shm window |
-| [xdg-shell](./examples/xdg-shell) | xdg_toplevel window lifecycle |
-| [registry](./examples/registry) / [output](./examples/output) / [input](./examples/input) | globals, outputs, seat events |
-| [cube](./examples/cube) | frame-callback driven animation |
-| [imageviewer](./examples/imageviewer) | `go run ./examples/imageviewer [path]` |
-| [subsurface](./examples/subsurface) | synchronized wl_subsurface |
-| [clipboard](./examples/clipboard) | wl_data_device copy/paste |
-| [cursor](./examples/cursor) | cursor-shape-v1 with shm fallback |
-| [dmabuf](./examples/dmabuf) | linux-dmabuf from a DRM dumb buffer |
+Events are delivered through handlers you pass at bind time; see [examples/](./examples/) for complete programs.
 
 ## License
 
