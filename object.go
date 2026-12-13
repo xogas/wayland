@@ -6,8 +6,9 @@ import (
 )
 
 // objectTable owns the object map, the client ID allocator, and the mutable
-// state of every Proxy. Its mutex is taken after conn.mu in newObject,
-// newIncomingObject, and sendRequest; no path takes conn.mu while holding it.
+// state of every Proxy. Its mutex is taken after lifecycle.mu in newObject,
+// newIncomingObject, and sendRequest; no path takes lifecycle.mu while holding
+// it.
 type objectTable struct {
 	mu      sync.Mutex
 	owner   *conn
@@ -29,8 +30,8 @@ func (t *objectTable) lookup(id uint32) *Proxy {
 }
 
 func (c *conn) newObject(iface *Interface, version uint32, serverOwned bool) (*Proxy, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.lifecycle.mu.Lock()
+	defer c.lifecycle.mu.Unlock()
 	if c.closed {
 		return nil, ErrClosed
 	}
@@ -63,8 +64,8 @@ func (t *objectTable) insert(iface *Interface, version uint32, serverOwned bool)
 }
 
 func (c *conn) newIncomingObject(iface *Interface, version uint32, id uint32) (*Proxy, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.lifecycle.mu.Lock()
+	defer c.lifecycle.mu.Unlock()
 	if c.closed {
 		return nil, ErrClosed
 	}

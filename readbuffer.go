@@ -6,7 +6,7 @@ import (
 )
 
 // readBuffer holds unframed bytes read from the socket. Its mutex is a leaf:
-// no path takes conn.mu while holding it.
+// no path takes lifecycle.mu while holding it.
 type readBuffer struct {
 	mu  sync.Mutex
 	buf []byte

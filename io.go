@@ -16,42 +16,42 @@ const oobSize = 4096
 var errSoftTimeout = errors.New("wayland: soft read timeout")
 
 func (c *conn) sendRequest(p *Proxy, opcode uint16, args []Arg) error {
-	c.mu.Lock()
+	c.lifecycle.mu.Lock()
 	if c.closed {
-		c.mu.Unlock()
+		c.lifecycle.mu.Unlock()
 		return fmt.Errorf("send: %w", ErrClosed)
 	}
 	if p == nil || p.conn != c {
-		c.mu.Unlock()
+		c.lifecycle.mu.Unlock()
 		return fmt.Errorf("send: %w", ErrInvalidArgument)
 	}
 	c.objectTable.mu.Lock()
 	if p.state != stateAlive || p.tombstone {
 		c.objectTable.mu.Unlock()
-		c.mu.Unlock()
+		c.lifecycle.mu.Unlock()
 		return fmt.Errorf("send object %d: %w", p.id, ErrObjectDestroyed)
 	}
 	if p.iface == nil {
 		c.objectTable.mu.Unlock()
-		c.mu.Unlock()
+		c.lifecycle.mu.Unlock()
 		return fmt.Errorf("send object %d: nil interface: %w", p.id, ErrInvalidArgument)
 	}
 	if int(opcode) >= len(p.iface.Requests) {
 		c.objectTable.mu.Unlock()
-		c.mu.Unlock()
+		c.lifecycle.mu.Unlock()
 		return fmt.Errorf("send %s opcode %d: %w", p.iface.Name, opcode, ErrInvalidArgument)
 	}
 	spec := p.iface.Requests[opcode]
 	if spec.Since > p.version {
 		c.objectTable.mu.Unlock()
-		c.mu.Unlock()
+		c.lifecycle.mu.Unlock()
 		return fmt.Errorf("send %s.%s since %d version %d: %w", p.iface.Name, spec.Name, spec.Since, p.version, ErrSince)
 	}
 	c.objectTable.mu.Unlock()
-	c.mu.Unlock()
+	c.lifecycle.mu.Unlock()
 
 	// Encoding a dynamic new_id resolves the target object in the object
-	// table, so it must happen outside c.mu.
+	// table, so it must happen outside c.lifecycle.mu.
 	data, fds, err := encodeRequest(p, opcode, spec, args)
 	if err != nil {
 		return err
@@ -152,15 +152,15 @@ func (c *conn) readMore() error {
 			fds = append(fds, rights...)
 		}
 	}
-	c.mu.Lock()
+	c.lifecycle.mu.Lock()
 	if c.closed {
-		c.mu.Unlock()
+		c.lifecycle.mu.Unlock()
 		closeFDs(fds)
 		return fmt.Errorf("read: %w", ErrClosed)
 	}
 	c.rbuf.append(buf[:n])
 	c.fds.push(fds)
-	c.mu.Unlock()
+	c.lifecycle.mu.Unlock()
 	return nil
 }
 
@@ -222,14 +222,10 @@ func (d *Display) Close() error {
 // close tears the socket down without waiting for Dispatch. Display.Close waits;
 // error paths call this directly while dispatchMu may already be held.
 func (c *conn) close() error {
-	c.mu.Lock()
-	if c.closed {
-		c.mu.Unlock()
+	if !c.markClosed() {
 		return nil
 	}
-	c.closed = true
 	uc := c.uc
-	c.mu.Unlock()
 
 	var err error
 	if uc != nil {
