@@ -1,6 +1,7 @@
 package wayland
 
 import (
+	"context"
 	"errors"
 	"testing"
 )
@@ -76,8 +77,9 @@ func TestProxyReleaseGuards(t *testing.T) {
 }
 
 func TestDialContextNil(t *testing.T) {
+	var ctx context.Context
 	//nolint:staticcheck // a nil context is the input under test
-	if _, err := DialContext(nil, "wayland-0"); !errors.Is(err, ErrInvalidArgument) {
+	if _, err := DialContext(ctx, "wayland-0"); !errors.Is(err, ErrInvalidArgument) {
 		t.Fatalf("DialContext(nil) = %v, want ErrInvalidArgument", err)
 	}
 }
